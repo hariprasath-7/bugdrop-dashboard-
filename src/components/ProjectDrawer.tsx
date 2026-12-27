@@ -154,8 +154,8 @@ export function ProjectDrawer({ open, onClose, onCreated }: ProjectDrawerProps) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px]">
-      <div className="flex h-full w-full max-w-lg flex-col border-l border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-[2px]">
+      <div className="flex h-full w-full max-w-lg flex-col border-l border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
           <div>
             <h2 className="text-base font-semibold tracking-tight">Connect a Website</h2>
@@ -380,7 +380,7 @@ export function ProjectDrawer({ open, onClose, onCreated }: ProjectDrawerProps) 
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-[var(--border)] bg-[var(--surface-muted)] px-6 py-4">
+          <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--bg-subtle)] px-6 py-4">
             <button
               type="button"
               onClick={onClose}
