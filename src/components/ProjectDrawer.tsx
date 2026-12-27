@@ -11,6 +11,22 @@ interface RepoOption {
   fullName: string;
   isPrivate: boolean;
   installationId: number;
+  homepage: string | null;
+}
+
+const LOCALHOST_PRESETS = [
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://localhost:8080',
+];
+
+function mergeOrigin(currentText: string, origin: string): string {
+  const existing = currentText
+    .split(/[\n,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (existing.includes(origin)) return existing.join('\n');
+  return [...existing, origin].join('\n');
 }
 
 interface ProjectDrawerProps {
@@ -29,7 +45,7 @@ export function ProjectDrawer({ open, onClose, onCreated }: ProjectDrawerProps) 
   const [manualRepo, setManualRepo] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [projectKey, setProjectKey] = useState('');
-  const [originsText, setOriginsText] = useState('http://localhost:5173\n');
+  const [originsText, setOriginsText] = useState('');
   const [requireOrigin, setRequireOrigin] = useState(true);
   const [exposeIssueUrl, setExposeIssueUrl] = useState(false);
   const [exposeIssueNumber, setExposeIssueNumber] = useState(false);
@@ -50,7 +66,11 @@ export function ProjectDrawer({ open, onClose, onCreated }: ProjectDrawerProps) 
       if (!res.ok) throw new Error(data.error || 'Could not load repositories');
       setRepos(data.repos ?? []);
       if (data.repos && data.repos.length > 0 && !selectedRepo) {
-        setSelectedRepo(data.repos[0]!.fullName);
+        const first = data.repos[0]!;
+        setSelectedRepo(first.fullName);
+        if (first.homepage && !originsText.trim()) {
+          setOriginsText(first.homepage);
+        }
       }
     } catch (err) {
       setRepoError(err instanceof Error ? err.message : 'Failed to load repositories');
@@ -188,7 +208,14 @@ export function ProjectDrawer({ open, onClose, onCreated }: ProjectDrawerProps) 
               {repos.length > 0 ? (
                 <select
                   value={selectedRepo}
-                  onChange={(e) => setSelectedRepo(e.target.value)}
+                  onChange={(e) => {
+                    const nextFullName = e.target.value;
+                    setSelectedRepo(nextFullName);
+                    const nextRepo = repos.find((r) => r.fullName === nextFullName);
+                    if (nextRepo?.homepage) {
+                      setOriginsText((prev) => mergeOrigin(prev, nextRepo.homepage!));
+                    }
+                  }}
                   className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
                 >
                   {repos.map((r) => (
@@ -266,6 +293,38 @@ export function ProjectDrawer({ open, onClose, onCreated }: ProjectDrawerProps) 
                 placeholder={'https://app.example.com\nhttp://localhost:5173'}
                 className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-xs outline-none focus:border-[var(--accent)]"
               />
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {chosenRepo?.homepage && (
+                  <button
+                    type="button"
+                    onClick={() => setOriginsText((prev) => mergeOrigin(prev, chosenRepo.homepage!))}
+                    className="rounded-md border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent)]/15"
+                  >
+                    + {chosenRepo.homepage}
+                  </button>
+                )}
+                {LOCALHOST_PRESETS.map((origin) => {
+                  const active = originsText
+                    .split(/[\n,]+/)
+                    .map((s) => s.trim())
+                    .includes(origin);
+                  return (
+                    <button
+                      key={origin}
+                      type="button"
+                      onClick={() => setOriginsText((prev) => mergeOrigin(prev, origin))}
+                      className={`rounded-md border px-2 py-0.5 font-mono text-[11px] transition ${
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
+                          : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {active ? '✓ ' : '+ '}
+                      {origin.replace('http://', '')}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

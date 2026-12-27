@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, Copy, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Save, Send, Sparkles, Trash2 } from 'lucide-react';
 import type { ProjectRecord, ReportLogEntry } from '@/lib/serverApi';
 
 interface ProjectDetailClientProps {
@@ -19,7 +19,7 @@ export function ProjectDetailClient({
 }: ProjectDetailClientProps) {
   const router = useRouter();
   const [project, setProject] = useState(initialProject);
-  const [reports] = useState(initialReports);
+  const [reports, setReports] = useState(initialReports);
 
   const [displayName, setDisplayName] = useState(project.displayName ?? '');
   const [originsText, setOriginsText] = useState(project.allowedOrigins.join('\n'));
@@ -32,9 +32,10 @@ export function ProjectDetailClient({
   const [snippetTab, setSnippetTab] = useState<'react' | 'html' | 'vanilla'>('react');
   const [snippetPosition, setSnippetPosition] = useState<'bottom-left' | 'bottom-right' | 'left' | 'right'>('bottom-left');
   const [snippetTheme, setSnippetTheme] = useState<'auto' | 'light' | 'dark'>('auto');
-  const [copied, setCopied] = useState<'install' | 'code' | null>(null);
+  const [copied, setCopied] = useState<'install' | 'code' | 'ai' | null>(null);
 
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,10 +84,42 @@ const bugdrop = initBugDrop({
 
 // Optional: bugdrop.open(), bugdrop.close(), bugdrop.destroy();`;
 
-  const copyText = async (kind: 'install' | 'code', text: string) => {
+  const aiPrompt =
+    snippetTab === 'react'
+      ? `Add BugDrop bug reporting to this React/Next.js app:\n1. Install \`@bugdrop-js/react\`.\n2. Mount <BugDrop endpoint="${serverUrl}" projectKey="${project.projectKey}" position="${snippetPosition}" theme="${snippetTheme}" excludePaths={['/login', '/auth/*']} /> once at the root (in Next.js App Router, add it inside app/layout.tsx).\n3. Do not add any GitHub tokens or secrets to frontend code.`
+      : snippetTab === 'html'
+        ? `Add BugDrop bug reporting to this HTML website by placing this script tag right before </body> (no npm install needed):\n\n<script\n  src="https://unpkg.com/@bugdrop-js/vanilla/dist/bugdrop.global.js"\n  data-endpoint="${serverUrl}"\n  data-project-key="${project.projectKey}"\n  data-position="${snippetPosition}"\n  data-theme="${snippetTheme}"\n  data-exclude-paths="/login,/auth/*"\n  defer\n></script>`
+        : `Add BugDrop bug reporting to this app:\n1. Install \`@bugdrop-js/vanilla\`.\n2. Initialize \`initBugDrop({ endpoint: '${serverUrl}', projectKey: '${project.projectKey}', position: '${snippetPosition}', theme: '${snippetTheme}', excludePaths: ['/login', '/auth/*'] })\` once on mount and call \`destroy()\` on unmount.\n3. Do not add any GitHub tokens or secrets to frontend code.`;
+
+  const copyText = async (kind: 'install' | 'code' | 'ai', text: string) => {
     await navigator.clipboard.writeText(text);
     setCopied(kind);
     setTimeout(() => setCopied(null), 1600);
+  };
+
+  const handleSendTest = async () => {
+    setTesting(true);
+    setMessage(null);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${encodeURIComponent(project.projectKey)}/test`, {
+        method: 'POST',
+      });
+      const data = (await res.json()) as { ok?: boolean; id?: string | null; error?: string };
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not send test issue');
+      setMessage(
+        `Test issue sent${data.id ? ` (${data.id})` : ''}! Check ${project.owner}/${project.repo} → Issues.`,
+      );
+      const repRes = await fetch(`/api/projects/${encodeURIComponent(project.projectKey)}/reports`);
+      if (repRes.ok) {
+        const repData = (await repRes.json()) as { reports?: ReportLogEntry[] };
+        if (repData.reports) setReports(repData.reports);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send test issue');
+    } finally {
+      setTesting(false);
+    }
   };
 
   const handleSave = async (e: FormEvent) => {
@@ -165,15 +198,26 @@ const bugdrop = initBugDrop({
             {project.projectKey} · {project.owner}/{project.repo}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleDelete}
-          disabled={deleting}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--danger)]/40 px-3 text-xs font-medium text-[var(--danger)] transition hover:bg-[var(--danger)]/10 disabled:opacity-60"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          {deleting ? 'Deleting…' : 'Delete Project'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleSendTest()}
+            disabled={testing}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text)] transition hover:border-[var(--accent)] disabled:opacity-60"
+          >
+            <Send className="h-3.5 w-3.5 text-[var(--accent)]" />
+            {testing ? 'Sending test…' : 'Send Test Issue'}
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={deleting}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--danger)]/40 px-3 text-xs font-medium text-[var(--danger)] transition hover:bg-[var(--danger)]/10 disabled:opacity-60"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {deleting ? 'Deleting…' : 'Delete Project'}
+          </button>
+        </div>
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-5">
@@ -365,6 +409,22 @@ const bugdrop = initBugDrop({
               )}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => void copyText('ai', aiPrompt)}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)]/15"
+          >
+            {copied === 'ai' ? (
+              <>
+                <Check className="h-3.5 w-3.5" /> AI prompt copied — paste into your editor!
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5" /> Copy AI Setup Prompt
+              </>
+            )}
+          </button>
         </section>
       </div>
 

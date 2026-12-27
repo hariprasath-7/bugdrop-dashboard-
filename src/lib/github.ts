@@ -5,6 +5,20 @@ export interface GitHubRepoOption {
   fullName: string;
   isPrivate: boolean;
   installationId: number;
+  homepage: string | null;
+}
+
+function normalizeHomepageOrigin(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
 }
 
 export async function exchangeGitHubCode(code: string): Promise<string> {
@@ -103,6 +117,7 @@ export async function listInstalledRepos(accessToken: string): Promise<GitHubRep
         name: string;
         full_name: string;
         private: boolean;
+        homepage?: string | null;
         owner: { login: string };
       }>;
     };
@@ -115,6 +130,7 @@ export async function listInstalledRepos(accessToken: string): Promise<GitHubRep
         fullName: r.full_name,
         isPrivate: r.private,
         installationId: inst.id,
+        homepage: normalizeHomepageOrigin(r.homepage),
       });
     }
   }
