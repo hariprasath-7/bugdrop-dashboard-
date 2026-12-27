@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
   ArrowRight,
@@ -109,14 +108,14 @@ export default async function HomePage(props: {
         )}
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Link
+          <a
             href="/api/auth/login"
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--text)] px-5 text-sm font-medium text-[var(--bg)] shadow-sm transition hover:opacity-90"
           >
             <Github className="h-4 w-4" />
             Continue with GitHub
             <ArrowRight className="h-4 w-4" />
-          </Link>
+          </a>
           <LandingDemoWidget />
         </div>
 
