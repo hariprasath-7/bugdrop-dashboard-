@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server';
 import { createProject, listAllProjects, ServerApiError } from '@/lib/serverApi';
-import { canAccessProject, getServerSession } from '@/lib/session';
+import { canAccessProject, getServerSession, isSuperAdmin } from '@/lib/session';
+
+const DEFAULT_MAX_PROJECTS_PER_USER = 5;
+
+function getMaxProjectsPerUser(): number {
+  const raw = Number.parseInt(process.env.BUGDROP_MAX_PROJECTS_PER_USER ?? '', 10);
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MAX_PROJECTS_PER_USER;
+}
 
 export async function GET() {
   const session = await getServerSession();
@@ -24,6 +31,20 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
+    if (!isSuperAdmin(session)) {
+      const all = await listAllProjects();
+      const ownedCount = all.filter((p) => p.ownerUserId === session.userId).length;
+      const maxProjects = getMaxProjectsPerUser();
+      if (ownedCount >= maxProjects) {
+        return NextResponse.json(
+          {
+            error: `Free plan limit reached (${maxProjects} projects). Delete an unused project or self-host bugdrop-server for unlimited projects.`,
+          },
+          { status: 403 },
+        );
+      }
+    }
+
     const body = (await request.json()) as Record<string, unknown>;
     const project = await createProject({
       ...body,
