@@ -164,7 +164,7 @@ export function ProjectDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/60">
       <div className="flex h-full w-full max-w-lg flex-col border-l border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
           <div>
