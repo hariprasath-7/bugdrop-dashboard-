@@ -33,9 +33,17 @@ interface ProjectDrawerProps {
   open: boolean;
   onClose: () => void;
   onCreated: (project: ProjectRecord) => void;
+  initialProjectKey?: string;
+  initialOrigin?: string;
 }
 
-export function ProjectDrawer({ open, onClose, onCreated }: ProjectDrawerProps) {
+export function ProjectDrawer({
+  open,
+  onClose,
+  onCreated,
+  initialProjectKey,
+  initialOrigin,
+}: ProjectDrawerProps) {
   const [repos, setRepos] = useState<RepoOption[]>([]);
   const [loadingRepos, setLoadingRepos] = useState(false);
   const [repoError, setRepoError] = useState<string | null>(null);
@@ -44,8 +52,8 @@ export function ProjectDrawer({ open, onClose, onCreated }: ProjectDrawerProps) 
   const [manualOwner, setManualOwner] = useState('');
   const [manualRepo, setManualRepo] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [projectKey, setProjectKey] = useState('');
-  const [originsText, setOriginsText] = useState('');
+  const [projectKey, setProjectKey] = useState(initialProjectKey ?? '');
+  const [originsText, setOriginsText] = useState(initialOrigin ?? '');
   const [requireOrigin, setRequireOrigin] = useState(true);
   const [exposeIssueUrl, setExposeIssueUrl] = useState(false);
   const [exposeIssueNumber, setExposeIssueNumber] = useState(false);
@@ -82,10 +90,12 @@ export function ProjectDrawer({ open, onClose, onCreated }: ProjectDrawerProps) 
   useEffect(() => {
     if (open) {
       setError(null);
+      if (initialProjectKey && !projectKey) setProjectKey(initialProjectKey);
+      if (initialOrigin && !originsText.trim()) setOriginsText(initialOrigin);
       void loadRepos();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, initialProjectKey, initialOrigin]);
 
   if (!open) return null;
 

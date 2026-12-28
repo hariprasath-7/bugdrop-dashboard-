@@ -6,13 +6,29 @@ import { canAccessProject, getServerSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
+function normalizeOrigin(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  return /^https?:\/\/[^/\s]+$/.test(trimmed) ? trimmed : null;
+}
+
 export default async function ProjectDetailPage(props: {
   params: Promise<{ projectKey: string }>;
+  searchParams: Promise<{ approveOrigin?: string }>;
 }) {
-  const session = await getServerSession();
-  if (!session) redirect('/');
-
   const { projectKey } = await props.params;
+  const searchParams = await props.searchParams;
+  const pendingOrigin = normalizeOrigin(searchParams.approveOrigin);
+
+  const session = await getServerSession();
+  if (!session) {
+    if (pendingOrigin) {
+      const next = `/dashboard/${encodeURIComponent(projectKey)}?approveOrigin=${encodeURIComponent(pendingOrigin)}`;
+      redirect(`/?next=${encodeURIComponent(next)}`);
+    }
+    redirect('/');
+  }
+
   const project = await getProject(projectKey);
   if (!project || !canAccessProject(session, project)) {
     notFound();
@@ -34,6 +50,7 @@ export default async function ProjectDetailPage(props: {
         initialProject={project}
         initialReports={reports}
         serverUrl={serverUrl}
+        pendingOrigin={pendingOrigin}
       />
     </div>
   );

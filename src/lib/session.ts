@@ -3,7 +3,21 @@ import { cookies } from 'next/headers';
 
 export const SESSION_COOKIE_NAME = 'bd_session';
 export const OAUTH_STATE_COOKIE_NAME = 'bd_oauth_state';
+export const OAUTH_NEXT_COOKIE_NAME = 'bd_oauth_next';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+/**
+ * Only allow relative internal /dashboard redirect targets so OAuth callback
+ * cannot be abused as an open redirect.
+ */
+export function sanitizeDashboardRedirect(raw: string | null | undefined): string {
+  if (!raw) return '/dashboard';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/dashboard') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return '/dashboard';
+  }
+  return trimmed;
+}
 
 export interface SessionData {
   userId: string;

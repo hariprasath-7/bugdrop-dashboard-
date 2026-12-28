@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { OAUTH_STATE_COOKIE_NAME } from '@/lib/session';
+import { OAUTH_NEXT_COOKIE_NAME, OAUTH_STATE_COOKIE_NAME, sanitizeDashboardRedirect } from '@/lib/session';
 
 export async function GET(request: Request) {
   const clientId = process.env.GITHUB_CLIENT_ID?.trim();
@@ -8,8 +8,10 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL('/?error=oauth_not_configured', request.url));
   }
 
+  const requestUrl = new URL(request.url);
+  const nextPath = sanitizeDashboardRedirect(requestUrl.searchParams.get('next'));
   const state = randomBytes(16).toString('hex');
-  const baseUrl = (process.env.NEXT_PUBLIC_DASHBOARD_URL || new URL(request.url).origin).replace(
+  const baseUrl = (process.env.NEXT_PUBLIC_DASHBOARD_URL || requestUrl.origin).replace(
     /\/+$/,
     '',
   );
@@ -28,5 +30,14 @@ export async function GET(request: Request) {
     path: '/',
     maxAge: 600,
   });
+  if (nextPath !== '/dashboard') {
+    response.cookies.set(OAUTH_NEXT_COOKIE_NAME, nextPath, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 600,
+    });
+  }
   return response;
 }

@@ -4,7 +4,9 @@ import { exchangeGitHubCode, fetchGitHubUser } from '@/lib/github';
 import { syncGitHubUser } from '@/lib/serverApi';
 import {
   encodeSession,
+  OAUTH_NEXT_COOKIE_NAME,
   OAUTH_STATE_COOKIE_NAME,
+  sanitizeDashboardRedirect,
   SESSION_COOKIE_NAME,
   sessionCookieOptions,
 } from '@/lib/session';
@@ -38,9 +40,11 @@ export async function GET(request: Request) {
       githubToken,
     });
 
-    const response = NextResponse.redirect(new URL('/dashboard', request.url));
+    const nextPath = sanitizeDashboardRedirect(cookieStore.get(OAUTH_NEXT_COOKIE_NAME)?.value);
+    const response = NextResponse.redirect(new URL(nextPath, request.url));
     response.cookies.set(SESSION_COOKIE_NAME, sessionToken, sessionCookieOptions());
     response.cookies.delete(OAUTH_STATE_COOKIE_NAME);
+    response.cookies.delete(OAUTH_NEXT_COOKIE_NAME);
     return response;
   } catch (err) {
     console.error('[bugdrop-dashboard] OAuth callback error:', err);

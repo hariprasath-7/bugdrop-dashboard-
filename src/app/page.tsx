@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { ArrowRight, Bug, Github } from 'lucide-react';
-import { getServerSession } from '@/lib/session';
+import { getServerSession, sanitizeDashboardRedirect } from '@/lib/session';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { LandingDemoWidget } from '@/components/LandingDemoWidget';
 import { HeroArtifact } from '@/components/HeroArtifact';
@@ -59,12 +59,16 @@ const CAPABILITIES = [
 ];
 
 export default async function HomePage(props: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
-  const session = await getServerSession();
-  if (session) redirect('/dashboard');
-
   const searchParams = await props.searchParams;
+  const nextPath = searchParams.next ? sanitizeDashboardRedirect(searchParams.next) : null;
+  const session = await getServerSession();
+  if (session) redirect(nextPath ?? '/dashboard');
+
+  const loginHref = nextPath
+    ? `/api/auth/login?next=${encodeURIComponent(nextPath)}`
+    : '/api/auth/login';
   const errorText = searchParams.error ? ERROR_MESSAGES[searchParams.error] : null;
 
   return (
@@ -112,7 +116,7 @@ export default async function HomePage(props: {
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <a
-              href="/api/auth/login"
+              href={loginHref}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--text)] px-3 text-xs font-medium text-[var(--bg)] transition hover:opacity-90"
             >
               <Github className="h-3.5 w-3.5" />
@@ -149,7 +153,7 @@ export default async function HomePage(props: {
               style={{ animationDelay: '0.09s' }}
             >
               <a
-                href="/api/auth/login"
+                href={loginHref}
                 className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-sm font-medium text-white transition hover:bg-[var(--accent-hover)]"
                 style={{ boxShadow: 'var(--shadow-button)' }}
               >
@@ -252,7 +256,7 @@ export default async function HomePage(props: {
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <a
-                href="/api/auth/login"
+                href={loginHref}
                 className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--text)] px-4 text-sm font-medium text-[var(--bg)] transition hover:opacity-90"
               >
                 <Github className="h-4 w-4" />

@@ -20,6 +20,7 @@ interface ProjectDetailClientProps {
   initialProject: ProjectRecord;
   initialReports: ReportLogEntry[];
   serverUrl: string;
+  pendingOrigin?: string | null;
 }
 
 const SEVERITY_STYLE: Record<string, string> = {
@@ -33,10 +34,13 @@ export function ProjectDetailClient({
   initialProject,
   initialReports,
   serverUrl,
+  pendingOrigin,
 }: ProjectDetailClientProps) {
   const router = useRouter();
   const [project, setProject] = useState(initialProject);
   const [reports, setReports] = useState(initialReports);
+  const [approvingOrigin, setApprovingOrigin] = useState(false);
+  const [dismissedPendingOrigin, setDismissedPendingOrigin] = useState(false);
 
   const [displayName, setDisplayName] = useState(project.displayName ?? '');
   const [originsText, setOriginsText] = useState(project.allowedOrigins.join('\n'));
@@ -139,6 +143,32 @@ const bugdrop = initBugDrop({
       setError(err instanceof Error ? err.message : 'Failed to send test issue');
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleApproveOrigin = async () => {
+    if (!pendingOrigin) return;
+    setApprovingOrigin(true);
+    setMessage(null);
+    setError(null);
+    try {
+      const nextOrigins = Array.from(new Set([...project.allowedOrigins, pendingOrigin]));
+      const res = await fetch(`/api/projects/${encodeURIComponent(project.projectKey)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ allowedOrigins: nextOrigins }),
+      });
+      const data = (await res.json()) as { project?: ProjectRecord; error?: string };
+      if (!res.ok || !data.project) throw new Error(data.error || 'Failed to approve origin');
+      setProject(data.project);
+      setOriginsText(data.project.allowedOrigins.join('\n'));
+      setDismissedPendingOrigin(true);
+      setMessage(`Origin "${pendingOrigin}" authorized and live immediately.`);
+      router.replace(`/dashboard/${encodeURIComponent(project.projectKey)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to approve origin');
+    } finally {
+      setApprovingOrigin(false);
     }
   };
 
@@ -262,6 +292,47 @@ const bugdrop = initBugDrop({
           </button>
         </div>
       </div>
+
+      {pendingOrigin &&
+        !dismissedPendingOrigin &&
+        !project.allowedOrigins.some(
+          (o) => o.replace(/\/+$/, '').toLowerCase() === pendingOrigin.replace(/\/+$/, '').toLowerCase(),
+        ) && (
+          <div
+            role="region"
+            aria-label="Authorize origin"
+            className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3.5 sm:flex-row sm:items-center"
+          >
+            <div className="space-y-0.5 text-xs">
+              <p className="font-semibold text-[var(--text)]">Authorize new origin?</p>
+              <p className="text-[var(--text-secondary)]">
+                Allow{' '}
+                <code className="rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px]">
+                  {pendingOrigin}
+                </code>{' '}
+                to send reports to <strong className="text-[var(--text)]">{project.projectKey}</strong>.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDismissedPendingOrigin(true)}
+                className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)]"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleApproveOrigin()}
+                disabled={approvingOrigin}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-xs font-semibold text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-60"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {approvingOrigin ? 'Authorizing…' : 'Approve origin'}
+              </button>
+            </div>
+          </div>
+        )}
 
       {error && (
         <div

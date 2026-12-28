@@ -15,12 +15,13 @@ import { ProjectDrawer } from './ProjectDrawer';
 
 interface DashboardClientProps {
   initialProjects: ProjectRecord[];
+  initialSetup?: { projectKey?: string; origin?: string } | null;
 }
 
-export function DashboardClient({ initialProjects }: DashboardClientProps) {
+export function DashboardClient({ initialProjects, initialSetup }: DashboardClientProps) {
   const [projects, setProjects] = useState<ProjectRecord[]>(initialProjects);
   const [query, setQuery] = useState('');
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(Boolean(initialSetup));
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
@@ -218,6 +219,8 @@ export function DashboardClient({ initialProjects }: DashboardClientProps) {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onCreated={(project) => setProjects((prev) => [project, ...prev])}
+        initialProjectKey={initialSetup?.projectKey}
+        initialOrigin={initialSetup?.origin}
       />
     </main>
   );
