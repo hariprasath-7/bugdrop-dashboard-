@@ -18,7 +18,7 @@ Manage connected private GitHub repositories, allowed origins, privacy flags, mu
 ## Features
 
 - **3-step public landing page + safe interactive demo** (dogfoods `@bugdrop-js/react` with simulated submission — zero spam in GitHub).
-- **GitHub App OAuth sign-in** with HMAC-signed `HttpOnly` session cookies and per-user tenant isolation.
+- **GitHub App OAuth sign-in** with AES-256-GCM encrypted `HttpOnly` session cookies, automatic GitHub token refresh, and per-user tenant isolation.
 - **Auto-filled `allowedOrigins`** extracted from each GitHub repo's `homepage` URL, plus 1-click `localhost:3000`, `localhost:5173`, and `localhost:8080` chips.
 - **Multi-framework install snippets** (`React / Next.js`, `HTML / Script`, `Vanilla JS`) with dynamic `position` & `theme`.
 - **Copy AI Setup Prompt** button tailored to the active snippet tab (including `excludePaths="/login,/auth/*"`).
@@ -44,7 +44,7 @@ Copy `.env.example` → `.env.local` (or add the same keys in Vercel):
 - `BUGDROP_ADMIN_API_KEY` — must match `ADMIN_API_KEY` on `bugdrop-server`
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` — from your GitHub App
 - `NEXT_PUBLIC_GITHUB_APP_SLUG` — slug of your GitHub App (e.g. `bugdrop1`)
-- `SESSION_SECRET` — random 32+ char string (`node -e "console.log(crypto.randomUUID()+crypto.randomUUID())"`)
+- `SESSION_SECRET` — random 32+ char string used to derive the AES-256-GCM session cookie encryption key (`node -e "console.log(crypto.randomUUID()+crypto.randomUUID())"`)
 - `BUGDROP_SUPERADMIN_LOGIN` — optional GitHub login allowed to view/manage legacy unowned seeded projects
 - `BUGDROP_MAX_PROJECTS_PER_USER` — optional per-user free-tier limit (defaults to `5`)
 
