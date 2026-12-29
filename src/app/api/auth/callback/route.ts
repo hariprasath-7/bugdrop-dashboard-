@@ -23,8 +23,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const githubToken = await exchangeGitHubCode(code);
-    const ghUser = await fetchGitHubUser(githubToken);
+    const tokens = await exchangeGitHubCode(code);
+    const ghUser = await fetchGitHubUser(tokens.accessToken);
     const dbUser = await syncGitHubUser({
       githubUserId: ghUser.id,
       githubLogin: ghUser.login,
@@ -37,7 +37,10 @@ export async function GET(request: Request) {
       githubUserId: ghUser.id,
       githubLogin: ghUser.login,
       avatarUrl: ghUser.avatarUrl,
-      githubToken,
+      githubToken: tokens.accessToken,
+      githubTokenExpiresAt: tokens.expiresAt,
+      githubRefreshToken: tokens.refreshToken,
+      githubRefreshTokenExpiresAt: tokens.refreshTokenExpiresAt,
     });
 
     const nextPath = sanitizeDashboardRedirect(cookieStore.get(OAUTH_NEXT_COOKIE_NAME)?.value);

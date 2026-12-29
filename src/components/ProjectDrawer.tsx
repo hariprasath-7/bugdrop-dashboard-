@@ -47,6 +47,7 @@ export function ProjectDrawer({
   const [repos, setRepos] = useState<RepoOption[]>([]);
   const [loadingRepos, setLoadingRepos] = useState(false);
   const [repoError, setRepoError] = useState<string | null>(null);
+  const [repoReauthRequired, setRepoReauthRequired] = useState(false);
 
   const [selectedRepo, setSelectedRepo] = useState<string>('');
   const [manualOwner, setManualOwner] = useState('');
@@ -68,9 +69,23 @@ export function ProjectDrawer({
   const loadRepos = async () => {
     setLoadingRepos(true);
     setRepoError(null);
+    setRepoReauthRequired(false);
     try {
       const res = await fetch('/api/github/repos');
-      const data = (await res.json()) as { repos?: RepoOption[]; error?: string };
+      const data = (await res.json()) as {
+        repos?: RepoOption[];
+        error?: string;
+        code?: string;
+      };
+      if (
+        res.status === 401 ||
+        data.code === 'github_reauth_required' ||
+        data.code === 'session_expired'
+      ) {
+        setRepos([]);
+        setRepoReauthRequired(true);
+        throw new Error(data.error || 'Your GitHub session has expired. Please sign in again.');
+      }
       if (!res.ok) throw new Error(data.error || 'Could not load repositories');
       setRepos(data.repos ?? []);
       if (data.repos && data.repos.length > 0 && !selectedRepo) {
@@ -236,11 +251,21 @@ export function ProjectDrawer({
                   <option value="">Enter owner/repo manually…</option>
                 </select>
               ) : (
-                <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text-muted)]">
-                  {loadingRepos
-                    ? 'Loading repositories where BugDrop is installed…'
-                    : repoError || 'No repositories detected yet — install the GitHub App or enter manually below.'}
-                </p>
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text-muted)]">
+                  <p>
+                    {loadingRepos
+                      ? 'Loading repositories where BugDrop is installed…'
+                      : repoError || 'No repositories detected yet — install the GitHub App or enter manually below.'}
+                  </p>
+                  {repoReauthRequired && (
+                    <a
+                      href="/api/auth/login"
+                      className="mt-2 inline-flex items-center rounded-md bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[var(--accent-hover)]"
+                    >
+                      Sign in again
+                    </a>
+                  )}
+                </div>
               )}
 
               {!chosenRepo && (

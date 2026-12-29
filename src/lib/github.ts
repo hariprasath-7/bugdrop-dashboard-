@@ -8,6 +8,75 @@ export interface GitHubRepoOption {
   homepage: string | null;
 }
 
+export interface GitHubTokenSet {
+  accessToken: string;
+  expiresAt?: number;
+  refreshToken?: string;
+  refreshTokenExpiresAt?: number;
+}
+
+export class GitHubApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = 'GitHubApiError';
+  }
+}
+
+interface GitHubTokenResponse {
+  access_token?: string;
+  expires_in?: number;
+  refresh_token?: string;
+  refresh_token_expires_in?: number;
+  error?: string;
+  error_description?: string;
+}
+
+function parseTokenSet(data: GitHubTokenResponse, fallbackMessage: string): GitHubTokenSet {
+  if (!data.access_token) {
+    throw new GitHubApiError(data.error_description || data.error || fallbackMessage, 401);
+  }
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const expiresAt =
+    typeof data.expires_in === 'number' && Number.isFinite(data.expires_in) && data.expires_in > 0
+      ? nowSeconds + Math.floor(data.expires_in)
+      : undefined;
+  const refreshToken =
+    typeof data.refresh_token === 'string' && data.refresh_token ? data.refresh_token : undefined;
+  const refreshTokenExpiresAt =
+    typeof data.refresh_token_expires_in === 'number' &&
+    Number.isFinite(data.refresh_token_expires_in) &&
+    data.refresh_token_expires_in > 0
+      ? nowSeconds + Math.floor(data.refresh_token_expires_in)
+      : undefined;
+
+  return {
+    accessToken: data.access_token,
+    expiresAt,
+    refreshToken,
+    refreshTokenExpiresAt,
+  };
+}
+
+async function parseGitHubErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await res.json()) as {
+      message?: string;
+      error_description?: string;
+      error?: string;
+    };
+    const detail = body.message || body.error_description || body.error;
+    if (detail) {
+      return `${fallback} (${res.status}): ${detail}`;
+    }
+  } catch {
+    // Non-JSON error body; keep status-only fallback.
+  }
+  return `${fallback} (${res.status})`;
+}
+
 function normalizeHomepageOrigin(raw: string | null | undefined): string | null {
   const trimmed = raw?.trim();
   if (!trimmed) return null;
@@ -21,7 +90,7 @@ function normalizeHomepageOrigin(raw: string | null | undefined): string | null 
   }
 }
 
-export async function exchangeGitHubCode(code: string): Promise<string> {
+export async function exchangeGitHubCode(code: string): Promise<GitHubTokenSet> {
   const clientId = process.env.GITHUB_CLIENT_ID?.trim();
   const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
@@ -42,14 +111,46 @@ export async function exchangeGitHubCode(code: string): Promise<string> {
   });
 
   if (!res.ok) {
-    throw new Error(`GitHub token exchange failed (${res.status})`);
+    throw new GitHubApiError(
+      await parseGitHubErrorMessage(res, 'GitHub token exchange failed'),
+      res.status,
+    );
   }
 
-  const data = (await res.json()) as { access_token?: string; error_description?: string };
-  if (!data.access_token) {
-    throw new Error(data.error_description || 'GitHub did not return an access token.');
+  const data = (await res.json()) as GitHubTokenResponse;
+  return parseTokenSet(data, 'GitHub did not return an access token.');
+}
+
+export async function refreshGitHubToken(refreshToken: string): Promise<GitHubTokenSet> {
+  const clientId = process.env.GITHUB_CLIENT_ID?.trim();
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) {
+    throw new Error('GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must be configured.');
   }
-  return data.access_token;
+
+  const res = await fetch('https://github.com/login/oauth/access_token', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new GitHubApiError(
+      await parseGitHubErrorMessage(res, 'GitHub token refresh failed'),
+      res.status,
+    );
+  }
+
+  const data = (await res.json()) as GitHubTokenResponse;
+  return parseTokenSet(data, 'GitHub did not return a refreshed access token.');
 }
 
 export async function fetchGitHubUser(accessToken: string): Promise<{
@@ -67,7 +168,10 @@ export async function fetchGitHubUser(accessToken: string): Promise<{
   });
 
   if (!res.ok) {
-    throw new Error(`Failed to fetch GitHub profile (${res.status})`);
+    throw new GitHubApiError(
+      await parseGitHubErrorMessage(res, 'Failed to fetch GitHub profile'),
+      res.status,
+    );
   }
 
   const data = (await res.json()) as {
@@ -97,7 +201,10 @@ export async function listInstalledRepos(accessToken: string): Promise<GitHubRep
     cache: 'no-store',
   });
   if (!instRes.ok) {
-    throw new Error(`Failed to list GitHub App installations (${instRes.status})`);
+    throw new GitHubApiError(
+      await parseGitHubErrorMessage(instRes, 'Failed to list GitHub App installations'),
+      instRes.status,
+    );
   }
 
   const instData = (await instRes.json()) as { installations?: Array<{ id: number }> };
