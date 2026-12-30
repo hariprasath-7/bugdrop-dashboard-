@@ -1,7 +1,14 @@
+export interface ProjectNotifications {
+  enabled: boolean;
+  githubUsers: string[];
+  minSeverity: 'low' | 'medium' | 'high' | 'critical';
+}
+
 export interface ProjectRecord {
   id: string;
   projectKey: string;
   ownerUserId: string | null;
+  ownerGithubLogin?: string | null;
   displayName: string | null;
   owner: string;
   repo: string;
@@ -16,6 +23,7 @@ export interface ProjectRecord {
   labels: { base: string[]; autoCreate: boolean };
   rateLimit: { windowMs?: number; perIp?: number; perProject?: number };
   turnstile: { enabled: boolean; secretEnv?: string };
+  notifications?: ProjectNotifications;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -119,18 +127,38 @@ export async function createProject(payload: Record<string, unknown>): Promise<P
   return data.project;
 }
 
-export async function updateProject(
+export interface UpdateProjectResult {
+  project: ProjectRecord;
+  warnings?: string[];
+  invalidNotifyUsers?: string[];
+}
+
+export async function updateProjectWithMeta(
   projectKey: string,
   payload: Record<string, unknown>,
-): Promise<ProjectRecord> {
-  const data = await adminFetch<{ project: ProjectRecord }>(
+): Promise<UpdateProjectResult> {
+  const data = await adminFetch<UpdateProjectResult>(
     `/v1/admin/projects/${encodeURIComponent(projectKey)}`,
     {
       method: 'PATCH',
       body: JSON.stringify(payload),
     },
   );
-  return data.project;
+  return {
+    project: data.project,
+    ...(data.warnings && data.warnings.length > 0 ? { warnings: data.warnings } : {}),
+    ...(data.invalidNotifyUsers && data.invalidNotifyUsers.length > 0
+      ? { invalidNotifyUsers: data.invalidNotifyUsers }
+      : {}),
+  };
+}
+
+export async function updateProject(
+  projectKey: string,
+  payload: Record<string, unknown>,
+): Promise<ProjectRecord> {
+  const result = await updateProjectWithMeta(projectKey, payload);
+  return result.project;
 }
 
 export async function deleteProject(projectKey: string): Promise<void> {

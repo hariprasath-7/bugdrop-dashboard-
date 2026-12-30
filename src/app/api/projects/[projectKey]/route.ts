@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { deleteProject, getProject, ServerApiError, updateProject } from '@/lib/serverApi';
+import { deleteProject, getProject, ServerApiError, updateProjectWithMeta } from '@/lib/serverApi';
 import { canAccessProject, getServerSession } from '@/lib/session';
 
 export async function GET(
@@ -32,8 +32,8 @@ export async function PATCH(
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const project = await updateProject(projectKey, body);
-    return NextResponse.json({ project });
+    const result = await updateProjectWithMeta(projectKey, body);
+    return NextResponse.json(result);
   } catch (err) {
     const status = err instanceof ServerApiError ? err.status : 400;
     return NextResponse.json(
